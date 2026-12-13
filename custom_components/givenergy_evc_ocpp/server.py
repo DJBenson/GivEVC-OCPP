@@ -12,6 +12,7 @@ from homeassistant.exceptions import HomeAssistantError
 from .charge_point import GivEnergyChargePointSession
 from .hub import GivEnergyChargePointHub
 from .const import DEFAULT_LISTEN_HOST, WEBSOCKET_SUBPROTOCOL
+from .coordinator import GivEnergyEvcCoordinator
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -94,6 +95,27 @@ class GivEnergyOcppServer:
         if session is not None:
             await session.async_close("Charge point removed from Home Assistant")
             await session.coordinator.async_connection_closed()
+
+    async def async_reconnect_charge_point(
+        self, coordinator: GivEnergyEvcCoordinator
+    ) -> None:
+        """Close a charger's websocket sessions so it reconnects.
+
+        Every open session for the coordinator is closed, which covers a
+        stale session left behind by a charger that connected without an ID.
+        The listener and other chargers' sessions are not touched.
+        """
+
+        sessions = [
+            session
+            for session in self._sessions.values()
+            if session.coordinator is coordinator and not session.websocket.closed
+        ]
+        if not sessions:
+            raise HomeAssistantError("The GivEnergy charger is not currently connected")
+
+        for session in sessions:
+            await session.async_close("Reconnect requested from Home Assistant")
 
     async def async_send_call(
         self, charge_point_id: str | None, action: str, payload: dict, timeout: int

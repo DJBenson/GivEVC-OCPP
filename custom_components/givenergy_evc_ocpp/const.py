@@ -57,6 +57,7 @@ SERVICE_SET_CHARGING_SCHEDULE = "set_charging_schedule"
 SERVICE_CLEAR_CHARGING_SCHEDULE = "clear_charging_schedule"
 SERVICE_ADD_RFID_TAG = "add_rfid_tag"
 SERVICE_REMOVE_RFID_TAG = "remove_rfid_tag"
+SERVICE_RECONNECT_CHARGER = "reconnect_charger"
 
 ATTR_ENTRY_ID = "entry_id"
 ATTR_CHARGE_POINT_ID = "charge_point_id"

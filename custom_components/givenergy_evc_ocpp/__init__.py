@@ -28,6 +28,7 @@ from .const import (
     SERVICE_CLEAR_CHARGING_PROFILE,
     SERVICE_CLEAR_CHARGING_SCHEDULE,
     SERVICE_GET_CONFIGURATION,
+    SERVICE_RECONNECT_CHARGER,
     SERVICE_REMOTE_START_TRANSACTION,
     SERVICE_REMOTE_STOP_TRANSACTION,
     SERVICE_REMOVE_RFID_TAG,
@@ -342,6 +343,23 @@ async def _async_register_services(hass: HomeAssistant) -> None:
             id_tag=call.data["id_tag"],
         )
 
+    async def async_handle_reconnect_charger(call: ServiceCall) -> None:
+        runtime = _resolve_runtime(hass, call.data.get(ATTR_ENTRY_ID))
+        coordinator = runtime.hub.resolve_service_target(call.data.get("charge_point_id"))
+        await runtime.server.async_reconnect_charge_point(coordinator)
+
+    async_register_admin_service(
+        hass,
+        DOMAIN,
+        SERVICE_RECONNECT_CHARGER,
+        async_handle_reconnect_charger,
+        schema=vol.Schema(
+            {
+                vol.Optional(ATTR_ENTRY_ID): cv.string,
+                vol.Optional(ATTR_CHARGE_POINT_ID): cv.string,
+            }
+        ),
+    )
     async_register_admin_service(
         hass,
         DOMAIN,
@@ -575,6 +593,7 @@ def _async_unregister_services(hass: HomeAssistant) -> None:
         SERVICE_CLEAR_CHARGING_SCHEDULE,
         SERVICE_ADD_RFID_TAG,
         SERVICE_REMOVE_RFID_TAG,
+        SERVICE_RECONNECT_CHARGER,
     ):
         hass.services.async_remove(DOMAIN, service)
     hass.data[DOMAIN]["services_registered"] = False

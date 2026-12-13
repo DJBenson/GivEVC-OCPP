@@ -381,6 +381,20 @@ data:
   id_tag: "1234ABCD"
 ```
 
+## Reconnecting a charger
+
+The `reconnect_charger` action closes one charger's OCPP connection. The charger then reconnects on its own. Other chargers and the OCPP listener stay connected. No OCPP command is sent, and the charger is not restarted or reconfigured.
+
+```yaml
+action: givenergy_evc_ocpp.reconnect_charger
+data:
+  charge_point_id: "CP001"
+```
+
+- `charge_point_id` is optional. Without it, the primary charger is targeted.
+- The action completes when the connection is closed. The charger controls when it reconnects.
+- The action fails if the charger is not connected.
+
 ## Diagnostics
 
 This integration keeps more raw charger data than the stock OCPP integration so charger behavior is easier to debug.
@@ -404,4 +418,4 @@ When enhanced OCPP diagnostics is enabled, administrators can read the unredacte
 - One listener can now handle more than one GivEnergy charger.
 - The original primary charger keeps the legacy entity IDs for compatibility.
 - Additional chargers are onboarded separately after discovery and use charger-scoped entity IDs.
-- The `update_firmware`, `change_configuration`, `set_charging_profile`, `clear_charging_profile`, `reset` and `trigger_message` actions require an administrator. The REST API also requires an administrator for these, plus `factory_reset` and `install_firmware`. Automations are not affected.
+- The `update_firmware`, `change_configuration`, `set_charging_profile`, `clear_charging_profile`, `reset`, `reconnect_charger` and `trigger_message` actions require an administrator. The REST API also requires an administrator for these, plus `factory_reset` and `install_firmware`. Automations are not affected.

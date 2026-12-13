@@ -141,6 +141,25 @@ remove_rfid_tag:
       example: "1234ABCD"
       selector:
         text:
+reconnect_charger:
+  name: Reconnect charger
+  description: >
+    Close the charger's OCPP connection so the charger reconnects. Other
+    chargers and the OCPP listener are not affected. No OCPP command is sent
+    and the charger is not restarted or reconfigured. The action completes when
+    the connection is closed; the charger controls when it reconnects.
+  fields:
+    entry_id:
+      required: false
+      selector:
+        text:
+    charge_point_id:
+      name: Charge point ID
+      description: Optional charger ID to target when multiple chargers are configured.
+      required: false
+      example: "CP001"
+      selector:
+        text:
 reset:
   name: Reset charger
   description: Send a soft or hard OCPP Reset command to the connected charger.
