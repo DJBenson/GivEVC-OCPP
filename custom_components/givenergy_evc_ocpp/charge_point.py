@@ -58,15 +58,20 @@ class GivEnergyChargePointSession:
     async def run(self) -> None:
         """Consume websocket messages until the session ends."""
 
-        async for message in self.websocket:
-            if message.type == WSMsgType.TEXT:
-                await self._handle_text_message(message)
-                continue
+        try:
+            async for message in self.websocket:
+                if message.type == WSMsgType.TEXT:
+                    await self._handle_text_message(message)
+                    continue
 
-            if message.type in {WSMsgType.CLOSE, WSMsgType.CLOSED, WSMsgType.ERROR}:
-                break
-
-        self._cancel_pending_calls()
+                if message.type in {
+                    WSMsgType.CLOSE,
+                    WSMsgType.CLOSED,
+                    WSMsgType.ERROR,
+                }:
+                    break
+        finally:
+            self._fail_pending_calls()
 
     async def async_call(
         self, action: str, payload: dict[str, Any], timeout: int
@@ -81,22 +86,32 @@ class GivEnergyChargePointSession:
         future: asyncio.Future[dict[str, Any]] = loop.create_future()
         self._pending_calls[unique_id] = future
 
-        await self._send_frame([CALL, unique_id, action, payload])
         try:
-            result = await asyncio.wait_for(future, timeout=timeout)
-        except TimeoutError as err:
-            raise HomeAssistantError(
-                f"OCPP action {action} timed out after {timeout} seconds"
-            ) from err
+            try:
+                await self._send_frame([CALL, unique_id, action, payload])
+            except ConnectionError as err:
+                raise HomeAssistantError(
+                    "The GivEnergy charger disconnected while sending the command"
+                ) from err
+
+            try:
+                return await asyncio.wait_for(future, timeout=timeout)
+            except TimeoutError as err:
+                raise HomeAssistantError(
+                    f"OCPP action {action} timed out after {timeout} seconds"
+                ) from err
         finally:
             self._pending_calls.pop(unique_id, None)
-
-        return result
+            if not future.done():
+                future.cancel()
+            elif not future.cancelled():
+                # Mark any exception as retrieved so asyncio does not log it.
+                future.exception()
 
     async def async_close(self, message: str = "Closing OCPP session") -> None:
         """Close the underlying websocket session."""
 
-        self._cancel_pending_calls()
+        self._fail_pending_calls()
         if not self.websocket.closed:
             await self.websocket.close(message=message.encode())
 
@@ -314,12 +329,16 @@ class GivEnergyChargePointSession:
             [CALL_ERROR, unique_id or uuid4().hex, error_code, error_description, {}]
         )
 
-    def _cancel_pending_calls(self) -> None:
-        """Cancel any in-flight CALL futures."""
+    def _fail_pending_calls(self) -> None:
+        """Fail any in-flight CALL futures because the session closed."""
 
         for future in self._pending_calls.values():
             if not future.done():
-                future.cancel()
+                future.set_exception(
+                    HomeAssistantError(
+                        "The GivEnergy charger disconnected before answering"
+                    )
+                )
         self._pending_calls.clear()
 
 
